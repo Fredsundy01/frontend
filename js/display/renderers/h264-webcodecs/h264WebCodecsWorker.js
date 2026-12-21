@@ -13,10 +13,13 @@ let frameTexture = null;
 let renderScheduled = false;
 let dropDeltaUntilKeyframe = true;
 let nextTimestampUs = 0;
+let lastKeyframeRequestAt = 0;
+let refreshRate = 30;
+let frameDurationUs = 33333;
 
-const FRAME_DURATION_US = 33333;
-const MAX_RENDER_QUEUE_SIZE = 4;
-const MAX_DECODE_QUEUE_SIZE = 8;
+const MAX_RENDER_QUEUE_SIZE = 2;
+const MAX_DECODE_QUEUE_SIZE = 4;
+const KEYFRAME_REQUEST_COOLDOWN_MS = 250;
 
 let positionLocation = null;
 let texcoordLocation = null;
@@ -69,6 +72,7 @@ function configureDecoderFromSpsPps() {
   try {
     decoder.configure(config);
     dropDeltaUntilKeyframe = true;
+    requestKeyframe();
   } catch (error) {
     self.postMessage({
       error: String(error),
@@ -82,17 +86,24 @@ function applyRuntimeConfig(config) {
   const nextHeight = toSafeNumber(runtimeConfig.displayHeight, height);
   const nextWindowWidth = toSafeNumber(runtimeConfig.windowWidth, windowWidth);
   const nextWindowHeight = toSafeNumber(runtimeConfig.windowHeight, windowHeight);
+  const nextRefreshRate = Math.min(
+    60,
+    Math.max(15, toSafeNumber(runtimeConfig.refreshRate, refreshRate)),
+  );
 
   const sizeChanged =
     nextWidth !== width ||
     nextHeight !== height ||
     nextWindowWidth !== windowWidth ||
     nextWindowHeight !== windowHeight;
+  const frameRateChanged = nextRefreshRate !== refreshRate;
 
   width = nextWidth;
   height = nextHeight;
   windowWidth = nextWindowWidth;
   windowHeight = nextWindowHeight;
+  refreshRate = nextRefreshRate;
+  frameDurationUs = Math.round(1000000 / refreshRate);
 
   if (offscreenCanvas) {
     offscreenCanvas.width = windowWidth;
@@ -103,7 +114,8 @@ function applyRuntimeConfig(config) {
     gl.viewport(0, 0, windowWidth, windowHeight);
   }
 
-  if (sizeChanged) {
+  if (sizeChanged || frameRateChanged) {
+    nextTimestampUs = 0;
     closeAllPendingFrames();
     configureDecoderFromSpsPps();
   }
@@ -130,6 +142,15 @@ function isDecodeBacklogged() {
     pendingFrames.length > MAX_RENDER_QUEUE_SIZE ||
     getDecodeQueueSize() > MAX_DECODE_QUEUE_SIZE
   );
+}
+
+function requestKeyframe() {
+  const now = Date.now();
+  if (now - lastKeyframeRequestAt < KEYFRAME_REQUEST_COOLDOWN_MS) {
+    return;
+  }
+  lastKeyframeRequestAt = now;
+  self.postMessage({ type: "keyframe-request" });
 }
 
 function scheduleRender() {
@@ -273,6 +294,7 @@ function decodeEncodedNal(nal, isKey) {
 
   if (isDecodeBacklogged() && !isKey) {
     dropDeltaUntilKeyframe = true;
+    requestKeyframe();
     return;
   }
 
@@ -284,15 +306,16 @@ function decodeEncodedNal(nal, isKey) {
   const chunk = new EncodedVideoChunk({
     type: isKey ? "key" : "delta",
     timestamp: nextTimestampUs,
-    duration: FRAME_DURATION_US,
+    duration: frameDurationUs,
     data: data,
   });
-  nextTimestampUs += FRAME_DURATION_US;
+  nextTimestampUs += frameDurationUs;
 
   try {
     decoder.decode(chunk);
     if (isKey) {
       dropDeltaUntilKeyframe = false;
+      lastKeyframeRequestAt = 0;
     }
   } catch (error) {
     if (!isKey) {

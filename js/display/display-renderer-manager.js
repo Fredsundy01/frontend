@@ -30,6 +30,7 @@
         windowWidth: 1,
         windowHeight: 1,
       };
+      this.refreshRate = 30;
     }
 
     applyDisplaySize(width, height) {
@@ -60,6 +61,13 @@
     async ensureDisplaySocket(options) {
       const remoteDisplayState = options.remoteDisplayState;
       const socketUrl = options.displayWebSocket;
+      const configuredRefreshRate = utils.toInt(
+        remoteDisplayState.refreshRate,
+        this.refreshRate,
+      );
+      this.refreshRate = configuredRefreshRate >= 15 && configuredRefreshRate <= 60
+        ? configuredRefreshRate
+        : this.refreshRate;
       const rendererInfo = this._rendererInfoForId(remoteDisplayState.renderer);
 
       if (this.renderer.scriptPath && this.renderer.scriptPath !== rendererInfo.scriptPath) {
@@ -138,6 +146,11 @@
       };
 
       this.displaySocket = socket;
+      global.requestDisplayKeyframe = () => {
+        if (this.displaySocket && this.displaySocket.readyState === 1) {
+          this.displaySocket.send("keyframe");
+        }
+      };
     }
 
     updateRendererRuntimeConfig(config) {
@@ -146,7 +159,7 @@
       }
 
       if (config) {
-        global.updateDisplayRendererConfig(config);
+        global.updateDisplayRendererConfig({ refreshRate: this.refreshRate, ...config });
         return;
       }
 
@@ -158,6 +171,7 @@
         displayHeight: this.lastDisplaySize.displayHeight,
         windowWidth: width,
         windowHeight: height,
+        refreshRate: this.refreshRate,
       });
     }
 

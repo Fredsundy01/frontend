@@ -22,12 +22,31 @@ It is intended to replace the remaining Flutter-side frontend logic with a modul
 
 ## Backend Integration
 
-The frontend currently targets Tesla Android production endpoints:
+By default, the frontend uses the same origin as the page:
 
-- API base: `https://device.teslaandroid.com/api`
-- WebSockets: `wss://device.teslaandroid.com/sockets/*`
+- HTTPS page: `https://<host>/api` and `wss://<host>/sockets/*`
+- HTTP page: `http://<host>/api` and `ws://<host>/sockets/*`
 
-These values are defined in `js/core/shared.js`.
+This lets a Raspberry Pi serve the frontend and proxy the local Android services
+without depending on the production `device.teslaandroid.com` endpoint. The
+production HTTPS fallback is retained for `localhost` and `file://` previews.
+
+For a custom deployment, define `window.TAHTML_CONFIG` before `app.js` runs:
+
+```html
+<script>
+  window.TAHTML_CONFIG = {
+    domain: "tesla-android.local", // optional host override
+    secure: true,                  // optional protocol override
+    // apiBaseUrl: "https://api.tesla-android.local/api",
+    // displayWebSocket: "wss://tesla-android.local/sockets/display"
+  };
+</script>
+```
+
+Individual API and WebSocket URLs can also be overridden. TLS verification is
+never disabled; a local HTTPS deployment needs a certificate trusted by the
+Tesla browser.
 
 ## Running Locally
 

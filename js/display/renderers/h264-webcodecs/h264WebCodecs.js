@@ -1,5 +1,6 @@
 var img = document.getElementById("image");
 var canvas = document.getElementById("canvas");
+var currentRefreshRate = 30;
 img.style.display = "none";
 canvas.style.display = "block";
 
@@ -34,6 +35,7 @@ function buildRuntimeConfig(overrides) {
     displayHeight: toSafeNumber(config.displayHeight, resolveInitialDisplayHeight()),
     windowWidth: toSafeNumber(config.windowWidth, viewport.width),
     windowHeight: toSafeNumber(config.windowHeight, viewport.height),
+    refreshRate: toSafeNumber(config.refreshRate, currentRefreshRate),
   };
 }
 
@@ -93,6 +95,7 @@ try {
 }
 const offscreenCanvas = canvas.transferControlToOffscreen();
 const initialRuntimeConfig = buildRuntimeConfig();
+currentRefreshRate = initialRuntimeConfig.refreshRate;
 
 window.displayWidth = initialRuntimeConfig.displayWidth;
 window.displayHeight = initialRuntimeConfig.displayHeight;
@@ -106,6 +109,7 @@ if (worker) {
       displayHeight: initialRuntimeConfig.displayHeight,
       windowWidth: initialRuntimeConfig.windowWidth,
       windowHeight: initialRuntimeConfig.windowHeight,
+      refreshRate: initialRuntimeConfig.refreshRate,
     },
     [offscreenCanvas],
   );
@@ -113,6 +117,7 @@ if (worker) {
 
 window.updateDisplayRendererConfig = function updateDisplayRendererConfig(nextConfig) {
   var runtimeConfig = buildRuntimeConfig(nextConfig || {});
+  currentRefreshRate = runtimeConfig.refreshRate;
   window.displayWidth = runtimeConfig.displayWidth;
   window.displayHeight = runtimeConfig.displayHeight;
   applyCanvasViewport(runtimeConfig);
@@ -130,7 +135,15 @@ window.addEventListener("resize", function () {
 });
 
 if (worker) {
-  worker.onmessage = function (_event) {};
+  worker.onmessage = function (event) {
+    if (
+      event.data &&
+      event.data.type === "keyframe-request" &&
+      typeof window.requestDisplayKeyframe === "function"
+    ) {
+      window.requestDisplayKeyframe();
+    }
+  };
 }
 
 window.addEventListener("beforeunload", function () {

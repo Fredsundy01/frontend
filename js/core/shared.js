@@ -51,14 +51,53 @@
     // console.log("[tesla-android-web]", message);
   };
 
+  function getFlavorOverrides() {
+    return global.TAHTML_CONFIG || {};
+  }
+
+  function isLocalhostPreview(location) {
+    const hostname = location && location.hostname;
+    return hostname === "localhost" || hostname === "127.0.0.1" || hostname === "::1";
+  }
+
+  function getDefaultFlavorDomain() {
+    const overrides = getFlavorOverrides();
+    if (overrides.domain) {
+      return String(overrides.domain);
+    }
+
+    const location = global.location;
+    if (
+      location &&
+      location.hostname &&
+      location.protocol !== "file:" &&
+      !isLocalhostPreview(location)
+    ) {
+      return location.host || location.hostname;
+    }
+
+    // Keep the production fallback for localhost, file:// and non-browser previews.
+    return "device.teslaandroid.com";
+  }
+
   TAHtml.createFlavor = function createFlavor() {
+    const overrides = getFlavorOverrides();
+    const location = global.location || {};
+    const domain = getDefaultFlavorDomain();
+    const isSecure = typeof overrides.secure === "boolean"
+      ? overrides.secure
+      : location.protocol === "https:" || location.protocol === "file:" || isLocalhostPreview(location);
+    const httpProtocol = isSecure ? "https://" : "http://";
+    const webSocketProtocol = isSecure ? "wss://" : "ws://";
+    const webSocketEndpoint = (path) => `${webSocketProtocol}${domain}${path}`;
+
     return {
-      domain: "device.teslaandroid.com",
-      apiBaseUrl: "https://device.teslaandroid.com/api",
-      audioWebSocket: "wss://device.teslaandroid.com/sockets/audio",
-      displayWebSocket: "wss://device.teslaandroid.com/sockets/display",
-      gpsWebSocket: "wss://device.teslaandroid.com/sockets/gps",
-      touchscreenWebSocket: "wss://device.teslaandroid.com/sockets/touchscreen",
+      domain,
+      apiBaseUrl: overrides.apiBaseUrl || `${httpProtocol}${domain}/api`,
+      audioWebSocket: overrides.audioWebSocket || webSocketEndpoint("/sockets/audio"),
+      displayWebSocket: overrides.displayWebSocket || webSocketEndpoint("/sockets/display"),
+      gpsWebSocket: overrides.gpsWebSocket || webSocketEndpoint("/sockets/gps"),
+      touchscreenWebSocket: overrides.touchscreenWebSocket || webSocketEndpoint("/sockets/touchscreen"),
     };
   };
 
