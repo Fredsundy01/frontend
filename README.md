@@ -3,21 +3,21 @@
 -------------------------------------- Edited version -------------------------------------- 
 ## TAPU (tesla android pi4 unleashed) addition :
 
-frontend: same-origin endpoints and smoother video rendering
+Frontend: same-origin endpoints and smoother video rendering
 
 Modifications
 
-Les endpoints API et WebSocket utilisent maintenant l’origine de la page, avec les bons protocoles HTTP/HTTPS et WS/WSS.
-Ajout de la configuration window.TAHTML_CONFIG pour personnaliser les endpoints.
-Conservation du fallback HTTPS de production pour localhost et file://.
-Files H.264 réduites et demande automatique de keyframe lorsque le décodeur est saturé.
-Propagation du refresh rate jusqu’aux timestamps WebCodecs.
-Correction du renderer MJPEG : l’image courante reste visible jusqu’au chargement de la nouvelle frame.
-Documentation mise à jour dans README.md.
+API and WebSocket endpoints now use the page's origin, with the appropriate HTTP/HTTPS and WS/WSS protocols.
+Added `window.TAHTML_CONFIG` configuration to allow for endpoint customization.
+Maintained the production HTTPS fallback for `localhost` and `file://` contexts.
+Reduced H.264 file sizes and implemented automatic keyframe requests for cases where the decoder becomes saturated.
+Propagated the refresh rate to WebCodecs timestamps.
+Fixed the MJPEG renderer: the current image now remains visible until the new frame has loaded.
+Updated documentation in `README.md`.
 
-Fichiers principaux : js/core/shared.js, display-renderer-manager.js, h264WebCodecs.js, h264WebCodecsWorker.js, mjpeg.js.
+Key files: `js/core/shared.js`, `display-renderer-manager.js`, `h264WebCodecs.js`, `h264WebCodecsWorker.js`, `mjpeg.js`.
 
-Validation : tests de syntaxe et tests comportementaux JavaScript réussis.
+Validation: Syntax checks and JavaScript behavioral tests passed.
 
 -------------------------------------- Base version -------------------------------------- 
 # Tesla Android Web Frontend (HTML + JavaScript)
